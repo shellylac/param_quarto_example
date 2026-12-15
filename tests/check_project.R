@@ -1,4 +1,4 @@
-check_profile_project <- function(root = "qld-health-hhs-profiles") {
+check_profile_project <- function(root = ".") {
   withr::local_options(list(qh.profiles.autorun = FALSE))
   source(file.path(root, "steering.R"), local = TRUE, encoding = "UTF-8")
   ensure_profile_packages(FALSE)

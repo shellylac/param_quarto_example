@@ -7,16 +7,18 @@ One parameterised template produces interactive, standalone HTML and a four-page
 From the repository root:
 
 ```r
-source("qld-health-hhs-profiles/steering.R", encoding = "UTF-8")
+source("steering.R", encoding = "UTF-8")
 ```
 
-If you opened `qld-health-hhs-profiles` as its own project, use `source("steering.R", encoding = "UTF-8")` instead. The script checks R dependencies, installs missing packages from your configured repositories, and regenerates the fixed-seed data suite if any of its eight files are missing. It needs Quarto CLI 1.8 or later. It first tries Quarto on `PATH` or at `QUARTO_PATH`, then checks common Positron installation locations. If needed, set `QUARTO_PATH` to the full path to the Quarto executable. Typst is provided by Quarto; TinyTeX is not needed.
+The script checks R dependencies, installs missing packages from your configured repositories, and regenerates the fixed-seed data suite if any of its eight files are missing.
+
+The script requires Quarto CLI 1.8 or later. Run `quarto::quarto_version()` in R to check that R can find it. If R cannot find Positron’s bundled Quarto, set `QUARTO_PATH` to the full path to the executable in your R session or user startup file. No separate Quarto installation is needed. Typst is provided by Quarto; TinyTeX is not needed.
 
 To load the steering functions without rendering, or to render only one HHS:
 
 ```r
 options(qh.profiles.autorun = FALSE)
-source("qld-health-hhs-profiles/steering.R", encoding = "UTF-8")
+source("steering.R", encoding = "UTF-8")
 render_profiles(hhs = "Metro North", report_date = "2026-12-15")
 ```
 
@@ -44,10 +46,10 @@ The template accepts `hhs_name`, two distinct `best_buys`, and an optional ISO-f
 - **HTML:** Open an HTML report in a browser. Use the left-hand contents on desktop and hover over chart data for geography, year, estimate and the 95% interval where available. Place the HTML file on another machine without copying sidecar assets. The cancer and immunisation sections include companion trend charts; the PDF displays the companion measures as short summaries to preserve space.
 - **Methods:** Queensland is pooled from the four example HHSs and a synthetic remainder. All-cause and PPH benchmark narratives use a Poisson difference variance that accounts for the HHS being part of the state. Equity comparisons and end-to-end changes are descriptive. No actual communities or services should be evaluated using these outputs.
 
-## Files after a full run
+## Reporting project files after a full run
 
 ```text
-qld-health-hhs-profiles/
+./
 ├── .gitignore
 ├── README.md
 ├── _quarto.yml
@@ -87,6 +89,6 @@ qld-health-hhs-profiles/
 After rendering all four HHSs, run the smoke checks from the repository root:
 
 ```r
-source("qld-health-hhs-profiles/tests/check_project.R", encoding = "UTF-8")
+source("tests/check_project.R", encoding = "UTF-8")
 check_profile_project()
 ```

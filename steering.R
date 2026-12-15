@@ -1,4 +1,4 @@
-# Positron R console: source("qld-health-hhs-profiles/steering.R")
+# Positron R console, from the repository root: source("steering.R")
 # To load the API without rendering, first set options(qh.profiles.autorun = FALSE).
 profile_project_root <- local({
   source_paths <- lapply(sys.frames(), function(frame) frame$ofile)
@@ -57,24 +57,6 @@ ensure_profile_packages <- function(install_missing = TRUE) {
   invisible(NULL)
 }
 
-bundled_quarto_path <- function() {
-  system_roots <- unname(Sys.getenv(c("ProgramFiles", "ProgramW6432")))
-  local_root <- Sys.getenv("LOCALAPPDATA")
-  roots <- c(
-    file.path(system_roots[nzchar(system_roots)], "Positron"),
-    if (nzchar(local_root)) file.path(local_root, "Programs", "Positron"),
-    "/usr/lib/positron",
-    "/opt/Positron"
-  )
-  candidates <- c(
-    file.path(roots, "resources", "app", "quarto", "bin", "quarto.exe"),
-    file.path(roots, "resources", "app", "quarto", "bin", "quarto"),
-    "/Applications/Positron.app/Contents/Resources/app/quarto/bin/quarto"
-  )
-  found <- candidates[file.exists(candidates)]
-  if (length(found)) normalizePath(found[[1]], winslash = "/") else NULL
-}
-
 profile_config <- function() {
   tibble::tribble(
     ~hhs_name        , ~best_buys                   ,
@@ -129,10 +111,6 @@ render_profiles <- function(
   root = profile_project_root
 ) {
   ensure_profile_packages(install_missing)
-  if (is.null(quarto::quarto_path()) && !nzchar(Sys.getenv("QUARTO_PATH"))) {
-    bundled <- bundled_quarto_path()
-    if (!is.null(bundled)) withr::local_envvar(c(QUARTO_PATH = bundled))
-  }
   if (!quarto::quarto_available("1.8")) {
     stop(
       "Quarto CLI 1.8 or later is required. Add it to PATH or set QUARTO_PATH to its executable.",
