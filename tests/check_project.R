@@ -1,7 +1,59 @@
+check_profile_pdf <- function(path, hhs_name) {
+  size <- pdftools::pdf_pagesize(path)
+  a4 <- c(210, 297) * 72 / 25.4
+  if (
+    nrow(size) != 4L ||
+      any(abs(size$width - a4[1]) > 1 | abs(size$height - a4[2]) > 1)
+  ) {
+    stop(
+      "Expected exactly four A4 portrait pages: ",
+      basename(path),
+      call. = FALSE
+    )
+  }
+  # Catch a displaced section or a blank page, not just the overall page count.
+  pages <- pdftools::pdf_text(path)
+  section <- c(
+    paste(hhs_name, "Hospital and Health Service"),
+    "Acute care and hospitalisations",
+    "Best Buys focus areas",
+    "Technical notes and governance"
+  )
+  if (
+    !all(mapply(
+      function(x, y) grepl(x, gsub("[[:space:]]+", " ", y), fixed = TRUE),
+      section,
+      pages
+    ))
+  ) {
+    stop("Unexpected booklet section order: ", basename(path), call. = FALSE)
+  }
+  invisible(path)
+}
+
+check_profile_config <- function(config, root = ".") {
+  stopifnot(
+    is.data.frame(config),
+    all(c("hhs_name", "best_buys") %in% names(config)),
+    nrow(config) > 0L,
+    is.character(config$hhs_name),
+    !anyDuplicated(config$hhs_name),
+    is.list(config$best_buys)
+  )
+  source(
+    file.path(root, "R", "01_generate_data.R"),
+    local = TRUE,
+    encoding = "UTF-8"
+  )
+  source(file.path(root, "R", "02_helpers.R"), local = TRUE, encoding = "UTF-8")
+  purrr::walk2(config$hhs_name, config$best_buys, validate_selection)
+  invisible(TRUE)
+}
+
 check_profile_project <- function(root = ".") {
-  withr::local_options(list(qh.profiles.autorun = FALSE))
   source(file.path(root, "steering.R"), local = TRUE, encoding = "UTF-8")
-  ensure_profile_packages(FALSE)
+  config <- profile_config()
+  check_profile_config(config, root)
   source(
     file.path(root, "R", "01_generate_data.R"),
     local = TRUE,
@@ -97,7 +149,7 @@ check_profile_project <- function(root = ".") {
   )
   stopifnot(inherits(invalid, "error"))
 
-  purrr::pwalk(profile_config(), function(hhs_name, best_buys) {
+  purrr::pwalk(config, function(hhs_name, best_buys) {
     slug <- gsub(" +", "-", tolower(hhs_name))
     stem <- paste0(slug, "-health-wellbeing-profile")
     html <- paste(

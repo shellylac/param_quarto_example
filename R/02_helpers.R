@@ -47,7 +47,7 @@ load_profile_data <- function(data_dir = "data") {
   )
   if (!all(file.exists(paths))) {
     stop(
-      "Missing profile datasets. Run steering.R to generate the full dataset suite.",
+      "Missing profile datasets. Source steering.R and run prepare_profiles() to generate them.",
       call. = FALSE
     )
   }
@@ -457,16 +457,18 @@ print_chart <- function(panel, key, width, height) {
   prefix <- knitr::opts_chunk$get("fig.path")
   path <- gsub("\\\\", "/", paste0(prefix, "print-", key, ".png"))
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
-  ggplot2::ggsave(
-    path,
-    chart_output(panel),
-    device = ragg::agg_png,
+  grDevices::png(
+    filename = path,
     width = width,
     height = height,
     units = "mm",
-    dpi = 360,
-    bg = "white"
+    res = 360,
+    bg = "white",
+    type = if (capabilities("cairo")) "cairo" else getOption("bitmapType")
   )
+  device <- grDevices::dev.cur()
+  on.exit(grDevices::dev.off(device), add = TRUE)
+  print(chart_output(panel))
   typ_tuple(typ_str(panel$title), typ_str(path), typ_str(panel$alt))
 }
 

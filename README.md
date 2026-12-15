@@ -8,18 +8,21 @@ From the repository root:
 
 ```r
 source("steering.R", encoding = "UTF-8")
+prepare_profiles()
+
+render_html_profiles()  # reports/HTML
+render_pdf_profiles()   # reports/PDF
 ```
 
-The script checks R dependencies, installs missing packages from your configured repositories, and regenerates the fixed-seed data suite if any of its eight files are missing.
+Sourcing the script only defines functions. `prepare_profiles()` loads the R dependencies, installs missing packages from your configured repositories, and generates the fixed-seed data suite if any of its eight files are missing. Call it once before rendering. To rebuild the data explicitly, use `prepare_profiles(regenerate = TRUE)`.
 
 The script requires Quarto CLI 1.8 or later. Run `quarto::quarto_version()` in R to check that R can find it. If R cannot find Positron’s bundled Quarto, set `QUARTO_PATH` to the full path to the executable in your R session or user startup file. No separate Quarto installation is needed. Typst is provided by Quarto; TinyTeX is not needed.
 
-To load the steering functions without rendering, or to render only one HHS:
+Call just the function for the format you need, or use `render_profiles()` to make both. To make a PDF for one HHS after setup:
 
 ```r
-options(qh.profiles.autorun = FALSE)
-source("steering.R", encoding = "UTF-8")
-render_profiles(hhs = "Metro North", report_date = "2026-12-15")
+metro_north <- dplyr::filter(profile_config(), hhs_name == "Metro North")
+render_pdf_profiles(metro_north)
 ```
 
 | HHS | First module | Second module |
@@ -32,13 +35,13 @@ render_profiles(hhs = "Metro North", report_date = "2026-12-15")
 To demonstrate a different pair without editing the template, pass a one-row configuration:
 
 ```r
-render_profiles(config = tibble::tibble(
+render_html_profiles(tibble::tibble(
   hhs_name = "Metro North",
   best_buys = list(c("immunisation", "alcohol"))
 ))
 ```
 
-The template accepts `hhs_name`, two distinct `best_buys`, and an optional ISO-format `report_date`. The default report date is the render date; it does not change the synthetic observation period. Use `regenerate = TRUE` to rebuild the data or `install_missing = FALSE` to prohibit package installation. Rendering takes place in a disposable copy; only finished reports are copied back. The script checks each PDF for four A4 portrait pages and verifies the expected section on each page before publishing it locally.
+Steering passes only `hhs_name` and `best_buys`. The template validates these values and uses the render date by default. Its optional ISO-format `report_date` parameter is still available when rendering the template directly. Rendering takes place in a disposable copy; only finished reports are copied back.
 
 ## Formats and interpretation
 
@@ -86,9 +89,10 @@ The template accepts `hhs_name`, two distinct `best_buys`, and an optional ISO-f
     └── check_project.R
 ```
 
-After rendering all four HHSs, run the smoke checks from the repository root:
+Check the configuration without rendering, or run the smoke checks after rendering all four HHSs in both formats. The smoke checks verify that each PDF has four A4 portrait pages with the expected sections.
 
 ```r
 source("tests/check_project.R", encoding = "UTF-8")
+check_profile_config(profile_config())
 check_profile_project()
 ```
