@@ -498,3 +498,29 @@ build_acute_print <- function(acute, latest) {
     ")"
   ))
 }
+
+
+# Move a rendered report into its output directory ----
+move_rendered_report <- function(filename, output_dir) {
+  dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+  if (!dir.exists(output_dir)) {
+    stop("Could not create output directory: ", output_dir, call. = FALSE)
+  }
+  output_dir <- normalizePath(output_dir, mustWork = TRUE)
+
+  source_file <- normalizePath(filename, mustWork = TRUE)
+  destination <- file.path(output_dir, basename(filename))
+  if (source_file != destination) {
+    if (!file.copy(source_file, destination, overwrite = TRUE)) {
+      stop("Could not publish report: ", destination, call. = FALSE)
+    }
+    if (!file.remove(source_file)) {
+      stop(
+        "Report copied, but could not remove original: ",
+        source_file,
+        call. = FALSE
+      )
+    }
+  }
+  invisible(destination)
+}
