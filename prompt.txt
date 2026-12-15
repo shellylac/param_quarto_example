@@ -1,0 +1,70 @@
+Task:
+Generate an example of how to use Quarto to create dynamic parameterized reports. Use R programming language and use tidyverse style unless base or other approaches are faster or better (I will run this in Positron).
+
+Specifically I want to create an example project (that I will "walk through" with my managers in Qld Health)
+The ojective is to produced a customised report (in HTML and PDF output) of key health indicators for each of four HHSs (hospital and health services) in Qld Health. 
+
+For the purpose of this task right now, I want you to use synthetic data throughout, and populate the requested trends/statistics/values/insights based on general understanding of health and commonly observed patterns.
+
+The HHS names are:
+Metro North 
+Metro South
+Gold Coast
+Sunshine Coast
+
+So HHS name will be the first parameter in the quarto report.
+
+The report layout will prioritise a PDF layout consisting of four A4 pages (arranged like a pamphlet/book):
+----
+1. A Front Matter Page (title, date, Prepared by Public Health Intelligence Branch, Qld Health, contact, etc)
+-----
+2. First internal A4 page will contain: 
+ - 6 value boxes (dashboard style 2 rows of 3?): give basic population/demographic breakdowns for the HHS in question (population, % First Nations, % older than 65, % in lower SEIFA, # Hospital Episodes in latest year, # Emergency dept presentations), 
+a. - Hospitalisations statistics section (arranged to fit the first half of the remaining A4 page):  
+   - Key summary statement about the importance of hosp rates and trends blah blah blah
+   - 20 year Trend graph of Age-standardised Hosp rates per 100,000 persons for Persons, Males, Females
+   - Small scale bar figure (or dumbell/lollipop figure) showing how this HHS compares to the Qld for Age-standardised hosp rates for Persons in the latest year (this could sit to this side or above the trend graph).
+    - 20 year Trend graph of Age-standardised Hosp rates per 100,000 persons by age groups (15 year age classes)
+   - Leading causes of Hosp Admission graph by ICD-10 code(or table?)
+   - Other relevant metrics?
+
+b. - Potentially preventable hospitalisations (PPH) stats section (arranged to fit the second half the remaining A4 page): 
+   - Key summary statement about the importance of PPH and trends blah blah blah
+   - 20 year Trend graph of PPHs by broad categories (Total, Acute, Chronic, Vaccine preventable)
+   - Small scale bar figure (or dumbell/lollipop figure) showing how this HHS compares to the Qld for PPH rates for TOTAL PPH in the latest year (this could sit to this side or above the trend graph).
+   - Other relevant metrics?
+----
+3. This A4 page should be split into 2 halves that form "Best Buy speial sections". Each HHS will be able to choose TWO key "Best Buys" indicators (from a list of 4 possible) to get more insights into. So the contents of this page will come from another parameter that lists the chosen indicators per HHS. 
+The four potential indicators are:
+a: Smoking&Tobacco special section
+b: Alcohol special section
+c: Cancer rates and survivorship special section
+d: Immunisation rates special section
+
+Each of these sections will give key summary statements, relevant statistics (here also include differences by SEIFA/ARIA and potentially by first nations), some kind of trend figure and a comparison with the Qld average. 
+
+----
+4. Back Matter page
+ - Data sources
+ - Methods
+ - Any citations/refs
+ - etc
+
+HTML - extra/different details
+-------------------------
+In addition to the printed PDF report, a HTML report will also be rendered from each Quarto document (for each HHS). The HTML layout will include a TOC (that allows users to jump to sections), and will include interactive versions of the static elements displayed in the PDF version. 
+For this example project, the interactive version will be an interactive version of the plotted graphs (so e.g. in the PDF they will be generated in ggplot, while in the HTML version they will be generated wtih ggplotly() - or even better plotly)
+
+CSS/Aesthetics
+----------------
+Professional Qld Health branding for the front and back matter pages, and the header/footer (if there are these). 
+Each page/section should have a unique "colour theme" to help readers distinguish it from the preceding section. Colour themes should be minimal/pastel and not intrusive. 
+
+Data
+--------------------
+Please create and use synthetic data for this exercise. Please make and store the data in the /data folder. Please create a separate dataset for each data "type" (hops, PPH, cancer, etc) - but try and keep the structure of the datasets as uniform as possible across the types.
+
+Steering script
+----------------
+Please create a `steering.R` script that orchestrates this work as a single pipeline and renders the quarto document from the R console (rather than from the CLI). Reports should be saved into the /reports/PDF or /reports/HTML folders as appropriate.
+

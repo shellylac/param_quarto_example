@@ -1,0 +1,115 @@
+---
+params:
+  hhs_name: "Metro North"
+  best_buys: [cancer, smoking]
+  report_date: null
+format:
+  html:
+    pagetitle: "Health & Wellbeing Profile"
+  typst: default
+---
+
+```{r}
+#| label: setup-profile
+#| include: false
+source("R/01_generate_data.R", local = TRUE, encoding = "UTF-8")
+source("R/02_helpers.R", local = TRUE, encoding = "UTF-8")
+source("R/03_best_buy_modules.R", local = TRUE, encoding = "UTF-8")
+hhs <- params$hhs_name
+selection <- validate_selection(hhs, params$best_buys)
+today <- if (is.null(params$report_date)) Sys.Date() else as.Date(params$report_date)
+stopifnot(length(today) == 1L, !is.na(today))
+report_date <- paste(as.integer(format(today, "%d")), month.name[as.integer(format(today, "%m"))], format(today, "%Y"))
+datasets <- load_profile_data()
+latest <- max(datasets$demographics$year)
+acute <- build_acute(datasets, hhs, latest)
+modules <- purrr::map(selection, focus_module, datasets = datasets, hhs = hhs, latest = latest)
+overview <- paste0(
+  "Start with the ", latest, " resident profile and the ", min(profile_years), "–", latest,
+  " hospitalisation trends. Compare local estimates with Queensland, then explore ",
+  "two prevention topics and their equity breakdowns. Use the technical notes to check ",
+  "what was measured and which comparisons the data support. All estimates are simulated."
+)
+```
+
+```{r}
+#| label: cover
+#| output: asis
+if (knitr::is_html_output()) {
+  tag <- htmltools::tags
+  htmltools::tagList(
+    tag$header(class = "profile-cover",
+      tag$p(class = "eyebrow cover-identity", "Queensland Health · Reporting demonstration"),
+      tag$p(class = "eyebrow demo-label", "Synthetic data · Not for decision-making"),
+      tag$h1("Health & Wellbeing Profile:", tag$br(), paste(hhs, "Hospital and Health Service")),
+      tag$p(tag$strong(report_date)),
+      tag$p("Prepared by: Public Health Intelligence Branch, Queensland Health",
+            tag$br(), "(demonstration attribution; not an official publication)"),
+      tag$p(tag$strong("Branch enquiries: "), "Route enquiries through ",
+            tag$a(href = "https://www.health.qld.gov.au/contact-us", "Queensland Health’s public contact page"), ".")
+    ),
+    tag$p(class = "demo-disclaimer", "This report was generated using AI under general human direction. At the time of generation, the contents have not been comprehensively reviewed by a human analyst.")
+  )
+} else {
+  typ_block(paste0("#cover-page(", typ_str(hhs), ", ", typ_str(report_date), ", ", typ_str(overview), ")"))
+}
+```
+
+::: {.content-visible when-format="html"}
+## How to read this profile {#overview}
+
+`r overview`
+:::
+
+{{< pagebreak >}}
+
+::: {.content-visible when-format="html"}
+## Acute care and hospitalisations {#acute-care}
+:::
+
+```{r}
+#| label: acute-care-content
+#| output: asis
+if (knitr::is_html_output()) build_acute_html(acute, latest) else build_acute_print(acute, latest)
+```
+
+{{< pagebreak >}}
+
+::: {.content-visible when-format="html"}
+## Best Buys focus areas {#best-buys}
+:::
+
+```{r}
+#| label: focus-area-content
+#| output: asis
+if (knitr::is_html_output()) build_focus_html(modules) else build_focus_print(modules)
+```
+
+{{< pagebreak >}}
+
+## Technical notes and governance {#technical-notes}
+
+### Data and reference sources
+
+No administrative, survey or clinical records were used. The following are examples of real-world sources or definitions; they did **not** supply this report’s estimates.
+
+- **Population and geography:** Australian Bureau of Statistics (ABS), *Estimated Resident Population*, [SEIFA 2021](https://www.abs.gov.au/statistics/people/people-and-communities/socio-economic-indexes-areas-seifa-australia/2021) and *Australian Statistical Geography Standard: Remoteness Structure*.
+- **Hospital activity:** Queensland Hospital Admitted Patient Data Collection (QHAPDC) and Emergency Department Information System (EDIS); Australian Institute of Health and Welfare (AIHW), *National Healthcare Agreement: Potentially preventable hospitalisations*.
+- **Prevention:** Queensland Preventive Health Survey; Queensland Cancer Register; Australian Immunisation Register (AIR). “Best Buys” is a demo label for these four modules, not an endorsement or a claim that every indicator is a WHO Best Buy. See [WHO’s guide to NCD Best Buys, 2nd ed.](https://www.who.int/publications/i/item/9789240091078).
+
+### Epidemiological methods
+
+- **Rates:** Directly age-standardised to the 2001 Australian Standard Population (ABS, *Standard Population for Use in Age-Standardisation*, 2002; reproduced by AIHW in *Cervical screening in Australia 2005–2006*, Table D1). Uses 5-year ages through 80–84 plus 85+. For broad age bands, weights are rescaled within each band; these are not all-age rates. Episodes are events, not unique people.
+- **Uncertainty:** Rate intervals use a normal approximation to Poisson variances; percentage intervals are Wilson intervals on synthetic binomial counts. For significance statements, the two-sided 95% interval for the HHS-minus-Queensland rate difference accounts for the HHS’s inclusion in the state; no multiplicity adjustment. Endpoint changes and equity profiles are descriptive, not tests.
+- **Equity:** SEIFA IRSD describes relative disadvantage of areas, not individuals; Q1 is most disadvantaged. The ABS Remoteness Structure groups areas using ARIA+. Equity series are separate marginal breakdowns, not intersections. Synthetic First Nations estimates do not represent real communities.
+- **Cancer and immunisation:** Five-year relative survival divides simulated observed survival by a fixed 90% expected survival, scaling the Wilson interval the same way. Survival is shown for diagnosis cohorts 2001–2020 (follow-up ends 2006–2025). Coverage is simulated for children at age two and influenza vaccination among adults aged 65 and over.
+
+### Use and governance
+
+Queensland includes the four HHSs plus a simulated remainder. All results and uncertainty intervals are fictional. Do not use this profile for planning, performance assessment, clinical guidance or public release. A real release would require source-owner validation, privacy and disclosure review, and consultation with First Nations data custodians.
+
+::: {.content-visible when-format="html"}
+::: {.profile-footer}
+Queensland Health reporting demonstration · Synthetic data · Not an official publication
+:::
+:::

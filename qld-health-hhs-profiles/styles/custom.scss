@@ -1,0 +1,36 @@
+/*-- scss:defaults --*/
+$primary: #00746f;
+$body-color: #18354d;
+$link-color: #006660;
+
+/*-- scss:rules --*/
+.profile-cover, .acute-section, .focus-section { border-radius: .65rem; padding: clamp(1rem, 2.5vw, 2rem); }
+.profile-cover { background: #18354d; color: white; margin-bottom: 1.8rem; }
+.profile-cover h1 { color: white; font-size: clamp(2rem, 3.2vw, 2.95rem); line-height: 1.12; }
+.profile-cover a { color: #a9efdc; }
+.profile-cover p { max-width: 64ch; }
+.eyebrow { text-transform: uppercase; letter-spacing: .095em; font-weight: 700; font-size: .81rem; }
+.cover-identity { border-bottom: 1px solid #86acbd; padding-bottom: .65rem; }
+.demo-label { display: inline-block; background: #ffe0a3; color: #18354d; padding: .23rem .55rem; border-radius: .18rem; }
+.demo-disclaimer { border-left: 4px solid #00746f; padding: .6rem 1rem; background: #f0f7f8; }
+.acute-section { background: #eaf1f7; }
+.focus-section { margin-bottom: 1.1rem; }
+.focus-section.sage { background: #e6f2eb; }
+.focus-section.sand { background: #faf0de; }
+.kpi-grid, .chart-grid { display: grid; gap: .75rem; align-items: stretch; }
+.kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.chart-grid { grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr); }
+.kpi-card, .chart-panel { background: white; border: 1px solid #d7e3eb; border-radius: .4rem; padding: .7rem; min-width: 0; }
+.chart-panel .html-widget { width: 100% !important; }
+.kpi-value { color: #006660; font-size: clamp(1.15rem, 2vw, 1.75rem); font-weight: 750; }
+.kpi-label, .chart-title { font-weight: 650; font-size: .95rem; }
+.narrative { background: rgba(255, 255, 255, .68); border-left: 4px solid #00746f; padding: .65rem .85rem; }
+.equity-key { margin: .5rem 0 0; font-size: .85rem; }
+.companion { margin-top: 1rem; }
+.profile-footer { border-top: 1px solid #9aabb8; padding-top: .75rem; margin-top: 2rem; font-size: .9rem; }
+@media (max-width: 945px) {
+  .chart-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

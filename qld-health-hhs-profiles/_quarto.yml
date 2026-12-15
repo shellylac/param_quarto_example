@@ -1,0 +1,27 @@
+project:
+  type: default
+  render: [report_template.qmd]
+  execute-dir: project
+
+lang: en-AU
+execute:
+  echo: false
+  cache: false
+
+format:
+  html:
+    toc: true
+    toc-location: left
+    toc-title: On this page
+    toc-depth: 2
+    format-links: false
+    theme: [cosmo, styles/custom.scss]
+    embed-resources: true
+  typst:
+    toc: false
+    papersize: a4
+    margin:
+      x: 13mm
+      y: 13mm
+    fontsize: 10pt
+    include-in-header: styles/print_a4.typ
