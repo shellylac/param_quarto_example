@@ -1,88 +1,61 @@
-# From the repository root, source this file, then call prepare_profiles()
-# and either render_html_profiles() or render_pdf_profiles().
-
-profile_config <- function() {
-  tibble::tribble(
-    ~hhs_name        , ~best_buys                   ,
-    "Metro North"    , c("cancer", "smoking")       ,
-    "Metro South"    , c("alcohol", "immunisation") ,
-    "Gold Coast"     , c("smoking", "alcohol")      ,
-    "Sunshine Coast" , c("immunisation", "cancer")
-  )
+# Install packages
+if (!require("pacman", quietly = TRUE)) {
+  utils::install.packages("pacman")
 }
 
-prepare_profiles <- function(root = ".", regenerate = FALSE) {
-  if (!requireNamespace("pacman", quietly = TRUE)) {
-    utils::install.packages("pacman")
-  }
-  pacman::p_load(
-    "quarto",
-    "knitr",
-    "rmarkdown",
-    "dplyr",
-    "tidyr",
-    "purrr",
-    "tibble",
-    "withr",
-    "ggplot2",
-    "scales",
-    "plotly",
-    "htmltools",
-    "jsonlite",
-    "pdftools"
-  )
-  if (!quarto::quarto_available("1.8")) {
-    stop(
-      "Quarto CLI 1.8 or later is required. Add it to PATH or set QUARTO_PATH to its executable.",
-      call. = FALSE
-    )
-  }
+pacman::p_load(
+  here,
+  quarto,
+  knitr,
+  rmarkdown,
+  dplyr,
+  tidyr,
+  purrr,
+  tibble,
+  withr,
+  ggplot2,
+  scales,
+  plotly,
+  htmltools,
+  jsonlite,
+  pdftools
+)
 
-  source(
-    file.path(root, "R", "01_generate_data.R"),
-    local = TRUE,
-    encoding = "UTF-8"
-  )
-  data_dir <- file.path(root, "data")
-  paths <- file.path(data_dir, paste0(profile_files, ".rds"))
-  if (regenerate || !all(file.exists(paths))) {
-    generate_profile_data(data_dir)
-  }
-  invisible(data_dir)
-}
+# Set paths
+pdf_output_dir <- here("reports", "PDF")
+html_output_dir <- here("reports", "HTML")
 
-render_html_profiles <- function(config = profile_config(), root = ".") {
-  render_profile_format(config, root, "html", "HTML", "html")
-}
+# Initial data construction (for synthetic data)
+# Does not regeneration subsquently
+# source(here("R", "01_generate_data.R"))
 
-render_pdf_profiles <- function(config = profile_config(), root = ".") {
-  render_profile_format(config, root, "typst", "PDF", "pdf")
-}
+# Source the helper functions and settings
+source(here("R", "02_helpers.R"))
 
-render_profiles <- function(config = profile_config(), root = ".") {
-  render_html_profiles(config, root)
-  render_pdf_profiles(config, root)
-  invisible(file.path(root, "reports"))
-}
+# Set the config that defines the HHSs and their chosen best-buys
+hhs_config <- tibble::tribble(
+  ~hhs_name     , ~best_buys             ,
+  "Metro North" , c("cancer", "smoking") #,
+  #"Metro South"    , c("alcohol", "immunisation") ,
+  #"Gold Coast"     , c("smoking", "alcohol")      ,
+  #"Sunshine Coast" , c("immunisation", "cancer")
+)
 
-render_profile_format <- function(config, root, format, folder, extension) {
-  root <- normalizePath(root, winslash = "/", mustWork = TRUE)
-  stage <- stage_profile_project(root)
-  output_dir <- file.path(root, "reports", folder)
-  dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
-  withr::local_dir(stage)
-  withr::local_envvar(c(
-    QUARTO_R = R.home("bin"),
-    R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)
-  ))
 
+# Function to render all the reports from the config ----
+render_reports <- function(
+  config,
+  output_dir,
+  format,
+  extension
+) {
   purrr::walk2(
     config$hhs_name,
     config$best_buys,
     function(hhs_name, best_buys) {
       slug <- gsub("[^a-z0-9]+", "-", tolower(hhs_name))
       filename <- paste0(slug, "-health-wellbeing-profile.", extension)
-      message("Rendering ", hhs_name, " [", folder, "]")
+      message("Rendering ", hhs_name, " [", format, "]")
       quarto::quarto_render(
         input = "report_template.qmd",
         output_format = format,
@@ -93,35 +66,24 @@ render_profile_format <- function(config, root, format, folder, extension) {
         ),
         as_job = FALSE
       )
-      if (
-        !file.copy(filename, file.path(output_dir, filename), overwrite = TRUE)
-      ) {
-        stop("Could not publish report: ", filename, call. = FALSE)
-      }
+      move_rendered_report(filename, output_dir)
     }
   )
   invisible(output_dir)
 }
 
-# Keep Quarto's temporary files out of the report and project folders.
-stage_profile_project <- function(root, .local_envir = parent.frame()) {
-  staging_parent <- Sys.getenv(
-    if (.Platform$OS.type == "windows") "TEMP" else "TMPDIR"
-  )
-  if (!dir.exists(staging_parent)) {
-    staging_parent <- tempdir()
-  }
-  stage <- withr::local_tempdir(
-    pattern = "hhs-profiles-",
-    tmpdir = normalizePath(staging_parent, winslash = "/", mustWork = TRUE),
-    .local_envir = .local_envir
-  )
-  source_items <- file.path(
-    root,
-    c("_quarto.yml", "report_template.qmd", "R", "styles", "data")
-  )
-  if (!all(file.copy(source_items, stage, recursive = TRUE))) {
-    stop("Could not stage the Quarto project.", call. = FALSE)
-  }
-  stage
-}
+
+# Render the pdf reports
+render_reports(
+  config = hhs_config,
+  output_dir = pdf_output_dir,
+  format = "typst",
+  extension = "pdf"
+)
+# Render the html report
+render_reports(
+  config = hhs_config,
+  output_dir = html_output_dir,
+  format = "html",
+  extension = "html"
+)
