@@ -31,6 +31,31 @@ check_profile_pdf <- function(path, hhs_name) {
   invisible(path)
 }
 
+validate_selection <- function(hhs_name, best_buys) {
+  domains <- unlist(best_buys, use.names = FALSE)
+  if (
+    !is.character(hhs_name) ||
+      length(hhs_name) != 1L ||
+      !hhs_name %in% hhs_config
+  ) {
+    stop("Choose one HHS: ", paste(hhs_config, collapse = ", "), call. = FALSE)
+  }
+  if (
+    !is.character(domains) ||
+      length(domains) != 2L ||
+      anyDuplicated(domains) ||
+      !all(domains %in% profile_domains)
+  ) {
+    stop(
+      "Choose two distinct Best Buy domains: ",
+      paste(profile_domains, collapse = ", "),
+      call. = FALSE
+    )
+  }
+  domains
+}
+
+
 check_profile_config <- function(config, root = ".") {
   stopifnot(
     is.data.frame(config),
