@@ -7,6 +7,9 @@
 #let sand = rgb("#FAF0DE")
 #let line = rgb("#BDCEDA")
 
+#show link: set text(fill: blue)
+#show link: underline
+
 #set page(footer: context {
   set text(size: 8pt, fill: navy)
   grid(columns: (1fr, auto),
