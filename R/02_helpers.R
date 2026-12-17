@@ -1,5 +1,19 @@
-library(ggplot2)
+# Profile constants ----
+profile_hhs <- c("Metro North", "Metro South", "Gold Coast", "Sunshine Coast")
+profile_state <- "Queensland"
+profile_years <- 2006:2025
+profile_domains <- c("smoking", "alcohol", "cancer", "immunisation")
+profile_files <- c(
+  "demographics",
+  "hospitalisations",
+  "hosp_causes",
+  "pph",
+  paste0("best_buys_", profile_domains)
+)
+profile_age_groups <- c("0–14", "15–29", "30–44", "45–59", "60–74", "75+")
+profile_pph <- c("Total", "Acute", "Chronic", "Vaccine-preventable")
 
+# CSS colours
 palette_qh <- list(
   navy = "#18354D",
   teal = "#00746F",
@@ -11,35 +25,13 @@ palette_qh <- list(
   sage = "#E6F2EB",
   sand = "#FAF0DE"
 )
+
 series_colours <- unlist(
   palette_qh[c("navy", "teal", "purple", "amber", "blue", "grey")],
   use.names = FALSE
 )
 
-validate_selection <- function(hhs_name, best_buys) {
-  domains <- unlist(best_buys, use.names = FALSE)
-  if (
-    !is.character(hhs_name) ||
-      length(hhs_name) != 1L ||
-      !hhs_name %in% profile_hhs
-  ) {
-    stop("Choose one HHS: ", paste(profile_hhs, collapse = ", "), call. = FALSE)
-  }
-  if (
-    !is.character(domains) ||
-      length(domains) != 2L ||
-      anyDuplicated(domains) ||
-      !all(domains %in% profile_domains)
-  ) {
-    stop(
-      "Choose two distinct Best Buy domains: ",
-      paste(profile_domains, collapse = ", "),
-      call. = FALSE
-    )
-  }
-  domains
-}
-
+# Function to read in the data ----
 load_profile_data <- function(data_dir = "data") {
   paths <- stats::setNames(
     file.path(data_dir, paste0(profile_files, ".rds")),
@@ -54,10 +46,13 @@ load_profile_data <- function(data_dir = "data") {
   purrr::map(paths, readRDS)
 }
 
+# Utility functions ----
 fmt_n <- function(x, accuracy = 1) {
   scales::number(x, accuracy = accuracy, big.mark = ",")
 }
+
 fmt_pct <- function(x) paste0(fmt_n(x, .1), "%")
+
 fmt_metric <- function(value, unit) {
   if (unit == "%") {
     fmt_pct(value)
@@ -66,6 +61,17 @@ fmt_metric <- function(value, unit) {
   } else {
     paste(fmt_n(value), unit)
   }
+}
+
+# Raw Typst receives escaped strings, not executable parameter values.
+# Plots are rendered by the same wrapper as HTML,
+# but at their physical print dimensions.
+typ_str <- function(x) {
+  as.character(jsonlite::toJSON(unname(x), auto_unbox = TRUE))
+}
+typ_tuple <- function(...) paste0("(", paste(c(...), collapse = ", "), ",)")
+typ_block <- function(code) {
+  knitr::asis_output(paste0("\n\n```{=typst}\n", code, "\n```\n\n"))
 }
 
 change_text <- function(data) {
@@ -134,6 +140,200 @@ metric_hover <- function(data, detail = rep("", nrow(data))) {
   )
 }
 
+# Function to build the base data for the acute/hosp section ----
+build_acute <- function(data, hhs, latest) {
+  local_demo <- dplyr::filter(
+    data$demographics,
+    hhs_name == hhs,
+    year == latest
+  )
+  local_hosp <- dplyr::filter(data$hospitalisations, hhs_name == hhs)
+  all_persons <- dplyr::filter(
+    data$hospitalisations,
+    sex == "Persons",
+    age_group == "All ages"
+  )
+  sex_series <- dplyr::filter(local_hosp, age_group == "All ages")
+  age_series <- dplyr::filter(local_hosp, age_group != "All ages")
+  hosp_latest <- dplyr::filter(
+    all_persons,
+    hhs_name %in% c(hhs, profile_state),
+    year == latest
+  )
+  local_hosp_now <- dplyr::filter(hosp_latest, hhs_name == hhs)
+  cause_latest <- data$hosp_causes |>
+    dplyr::filter(hhs_name == hhs, year == latest, !is.na(chapter_code)) |>
+    dplyr::slice_max(count, n = 5, with_ties = FALSE)
+  pph_all <- dplyr::filter(data$pph, equity_dimension == "None")
+  pph_latest <- dplyr::filter(
+    pph_all,
+    hhs_name %in% c(hhs, profile_state),
+    year == latest,
+    indicator_category == "Total"
+  )
+  pph_now <- dplyr::filter(pph_latest, hhs_name == hhs)
+  compare <- function(rows) {
+    benchmark_text(
+      dplyr::filter(rows, hhs_name == hhs),
+      dplyr::filter(rows, hhs_name == profile_state)
+    )
+  }
+  # Helper function to pull out kpis
+  # matches the key (string value) with the list or indicator_category in local_demo
+  pull_demo <- function(key) {
+    local_demo$estimate[match(key, local_demo$indicator_category)]
+  }
+  kpis <- c(
+    "Estimated resident population" = fmt_n(pull_demo("population")),
+    "First Nations peoples" = fmt_pct(pull_demo("first_nations")),
+    "Aged 65 years and over" = fmt_pct(pull_demo("aged_65_plus")),
+    "Living in SEIFA Q1–Q2" = fmt_pct(pull_demo("seifa_q1_q2")),
+    "Hospital episodes" = fmt_n(local_hosp_now$count),
+    "Emergency department presentations" = fmt_n(pull_demo("ed_presentations"))
+  )
+
+  # List of items to return
+  list(
+    kpis = kpis,
+    hosp_text = paste0(
+      "The persons rate ",
+      change_text(dplyr::filter(sex_series, sex == "Persons")),
+      ". In ",
+      latest,
+      " it was ",
+      fmt_metric(local_hosp_now$estimate, "per 100,000"),
+      ", ",
+      compare(hosp_latest),
+      "."
+    ),
+    pph_text = paste0(
+      "Total PPH ",
+      change_text(dplyr::filter(
+        pph_all,
+        hhs_name == hhs,
+        indicator_category == "Total"
+      )),
+      ". In ",
+      latest,
+      " it was ",
+      fmt_metric(pph_now$estimate, "per 100,000"),
+      ", ",
+      compare(pph_latest),
+      ". PPH can signal barriers to timely primary care; not every admission is preventable."
+    ),
+    plots = list(
+      sex_trend = chart_panel(
+        "All-cause trend by sex",
+        "Age-standardised hospital episode rates by sex, 2006–2025.",
+        trend_chart(
+          sex_series,
+          "sex",
+          c("Persons", "Males", "Females"),
+          "ASR per 100,000"
+        )
+      ),
+      hosp_benchmark = chart_panel(
+        paste("Queensland benchmark ·", latest),
+        "HHS and Queensland persons ASRs with 95% intervals.",
+        benchmark_chart(hosp_latest, hhs, "ASR per 100,000")
+      ),
+      age_trend = chart_panel(
+        "Trend by age group",
+        "Within-age-band standardised rates; each line uses weights for its own age band.",
+        trend_chart(
+          age_series,
+          "age_group",
+          profile_age_groups,
+          "ASR per 100,000",
+          series_rows = 2
+        )
+      ),
+      chapters = chart_panel(
+        "Top five ICD-10-AM chapters",
+        "The five most common simulated ICD-10-AM chapters, by hospital episodes.",
+        chapter_chart(cause_latest)
+      ),
+      pph_trend = chart_panel(
+        "PPH trend by category",
+        "Age-standardised rates for total, acute, chronic and vaccine-preventable PPH.",
+        trend_chart(
+          dplyr::filter(pph_all, hhs_name == hhs),
+          "indicator_category",
+          profile_pph,
+          "ASR per 100,000",
+          series_rows = 2
+        )
+      ),
+      pph_benchmark = chart_panel(
+        paste("Queensland benchmark ·", latest),
+        "HHS and Queensland total PPH ASRs with 95% intervals.",
+        benchmark_chart(pph_latest, hhs, "ASR per 100,000")
+      )
+    )
+  )
+}
+
+build_acute_html <- function(acute, latest) {
+  tag <- htmltools::tags
+  grid <- function(x) {
+    htmltools::div(class = "chart-grid", lapply(x, chart_output))
+  }
+  htmltools::div(
+    class = "acute-section",
+    tag$p(class = "eyebrow", paste("Resident profile and activity ·", latest)),
+    kpi_cards(acute$kpis),
+    tag$h3("All-cause hospitalisations"),
+    tag$p(class = "narrative", acute$hosp_text),
+    grid(acute$plots[1:4]),
+    tag$h3("Potentially preventable hospitalisations"),
+    tag$p(class = "narrative", acute$pph_text),
+    grid(acute$plots[5:6])
+  )
+}
+
+build_acute_pdf <- function(acute, latest) {
+  charts <- purrr::imap_chr(acute$plots, function(panel, key) {
+    width <- if (key %in% c("sex_trend", "age_trend", "pph_trend")) 99 else 72
+    print_chart(panel, key, width, if (key == "age_trend") 43 else 37)
+  })
+  cards <- purrr::map2_chr(
+    names(acute$kpis),
+    acute$kpis,
+    function(label, value) {
+      typ_tuple(typ_str(label), typ_str(value))
+    }
+  )
+  typ_block(paste0(
+    "#acute-page(",
+    latest,
+    ", ",
+    typ_tuple(cards),
+    ", ",
+    typ_str(acute$hosp_text),
+    ", ",
+    typ_str(acute$pph_text),
+    ", ",
+    typ_tuple(charts),
+    ")"
+  ))
+}
+
+
+# Function for the KPI value boxes ----
+kpi_cards <- function(kpis) {
+  htmltools::div(
+    class = "kpi-grid",
+    lapply(seq_along(kpis), function(i) {
+      htmltools::div(
+        class = "kpi-card",
+        htmltools::div(class = "kpi-value", kpis[[i]]),
+        htmltools::div(class = "kpi-label", names(kpis)[i])
+      )
+    })
+  )
+}
+
+# Chart helpers ----
 chart_theme <- function() {
   theme_minimal(base_size = 8) +
     theme(
@@ -257,135 +457,6 @@ chapter_chart <- function(data) {
     theme(panel.grid.major.y = element_blank())
 }
 
-build_acute <- function(data, hhs, latest) {
-  local_demo <- dplyr::filter(
-    data$demographics,
-    hhs_name == hhs,
-    year == latest
-  )
-  pull_demo <- function(key) {
-    local_demo$estimate[match(key, local_demo$indicator_category)]
-  }
-  local_hosp <- dplyr::filter(data$hospitalisations, hhs_name == hhs)
-  all_persons <- dplyr::filter(
-    data$hospitalisations,
-    sex == "Persons",
-    age_group == "All ages"
-  )
-  sex_series <- dplyr::filter(local_hosp, age_group == "All ages")
-  age_series <- dplyr::filter(local_hosp, age_group != "All ages")
-  hosp_latest <- dplyr::filter(
-    all_persons,
-    hhs_name %in% c(hhs, profile_state),
-    year == latest
-  )
-  local_hosp_now <- dplyr::filter(hosp_latest, hhs_name == hhs)
-  cause_latest <- data$hosp_causes |>
-    dplyr::filter(hhs_name == hhs, year == latest, !is.na(chapter_code)) |>
-    dplyr::slice_max(count, n = 5, with_ties = FALSE)
-  pph_all <- dplyr::filter(data$pph, equity_dimension == "None")
-  pph_latest <- dplyr::filter(
-    pph_all,
-    hhs_name %in% c(hhs, profile_state),
-    year == latest,
-    indicator_category == "Total"
-  )
-  pph_now <- dplyr::filter(pph_latest, hhs_name == hhs)
-  compare <- function(rows) {
-    benchmark_text(
-      dplyr::filter(rows, hhs_name == hhs),
-      dplyr::filter(rows, hhs_name == profile_state)
-    )
-  }
-  kpis <- c(
-    "Estimated resident population" = fmt_n(pull_demo("population")),
-    "First Nations peoples" = fmt_pct(pull_demo("first_nations")),
-    "Aged 65 years and over" = fmt_pct(pull_demo("aged_65_plus")),
-    "Living in SEIFA Q1–Q2" = fmt_pct(pull_demo("seifa_q1_q2")),
-    "Hospital episodes" = fmt_n(local_hosp_now$count),
-    "Emergency department presentations" = fmt_n(pull_demo("ed_presentations"))
-  )
-
-  list(
-    kpis = kpis,
-    hosp_text = paste0(
-      "The persons rate ",
-      change_text(dplyr::filter(sex_series, sex == "Persons")),
-      ". In ",
-      latest,
-      " it was ",
-      fmt_metric(local_hosp_now$estimate, "per 100,000"),
-      ", ",
-      compare(hosp_latest),
-      "."
-    ),
-    pph_text = paste0(
-      "Total PPH ",
-      change_text(dplyr::filter(
-        pph_all,
-        hhs_name == hhs,
-        indicator_category == "Total"
-      )),
-      ". In ",
-      latest,
-      " it was ",
-      fmt_metric(pph_now$estimate, "per 100,000"),
-      ", ",
-      compare(pph_latest),
-      ". PPH can signal barriers to timely primary care; not every admission is preventable."
-    ),
-    plots = list(
-      sex_trend = chart_panel(
-        "1A  All-cause trend by sex",
-        "Age-standardised hospital episode rates by sex, 2006–2025.",
-        trend_chart(
-          sex_series,
-          "sex",
-          c("Persons", "Males", "Females"),
-          "ASR per 100,000"
-        )
-      ),
-      hosp_benchmark = chart_panel(
-        paste("1B  Queensland benchmark ·", latest),
-        "HHS and Queensland persons ASRs with 95% intervals.",
-        benchmark_chart(hosp_latest, hhs, "ASR per 100,000")
-      ),
-      age_trend = chart_panel(
-        "1C  Trend by age group",
-        "Within-age-band standardised rates; each line uses weights for its own age band.",
-        trend_chart(
-          age_series,
-          "age_group",
-          profile_age_groups,
-          "ASR per 100,000",
-          series_rows = 2
-        )
-      ),
-      chapters = chart_panel(
-        "1D  Top five ICD-10-AM chapters",
-        "The five most common simulated ICD-10-AM chapters, by hospital episodes.",
-        chapter_chart(cause_latest)
-      ),
-      pph_trend = chart_panel(
-        "2A  PPH trend by category",
-        "Age-standardised rates for total, acute, chronic and vaccine-preventable PPH.",
-        trend_chart(
-          dplyr::filter(pph_all, hhs_name == hhs),
-          "indicator_category",
-          profile_pph,
-          "ASR per 100,000",
-          series_rows = 2
-        )
-      ),
-      pph_benchmark = chart_panel(
-        paste("2B  Queensland benchmark ·", latest),
-        "HHS and Queensland total PPH ASRs with 95% intervals.",
-        benchmark_chart(pph_latest, hhs, "ASR per 100,000")
-      )
-    )
-  )
-}
-
 chart_panel <- function(title, alt, gg) list(title = title, alt = alt, gg = gg)
 
 chart_output <- function(panel, height = 300) {
@@ -412,47 +483,6 @@ chart_output <- function(panel, height = 300) {
   )
 }
 
-kpi_cards <- function(kpis) {
-  htmltools::div(
-    class = "kpi-grid",
-    lapply(seq_along(kpis), function(i) {
-      htmltools::div(
-        class = "kpi-card",
-        htmltools::div(class = "kpi-value", kpis[[i]]),
-        htmltools::div(class = "kpi-label", names(kpis)[i])
-      )
-    })
-  )
-}
-
-build_acute_html <- function(acute, latest) {
-  tag <- htmltools::tags
-  grid <- function(x) {
-    htmltools::div(class = "chart-grid", lapply(x, chart_output))
-  }
-  htmltools::div(
-    class = "acute-section",
-    tag$p(class = "eyebrow", paste("Resident profile and activity ·", latest)),
-    kpi_cards(acute$kpis),
-    tag$h3("All-cause hospitalisations"),
-    tag$p(class = "narrative", acute$hosp_text),
-    grid(acute$plots[1:4]),
-    tag$h3("Potentially preventable hospitalisations"),
-    tag$p(class = "narrative", acute$pph_text),
-    grid(acute$plots[5:6])
-  )
-}
-
-# Raw Typst receives escaped strings, not executable parameter values. Plots are
-# rendered by the same wrapper as HTML, but at their physical print dimensions.
-typ_str <- function(x) {
-  as.character(jsonlite::toJSON(unname(x), auto_unbox = TRUE))
-}
-typ_tuple <- function(...) paste0("(", paste(c(...), collapse = ", "), ",)")
-typ_block <- function(code) {
-  knitr::asis_output(paste0("\n\n```{=typst}\n", code, "\n```\n\n"))
-}
-
 print_chart <- function(panel, key, width, height) {
   prefix <- knitr::opts_chunk$get("fig.path")
   path <- gsub("\\\\", "/", paste0(prefix, "print-", key, ".png"))
@@ -471,34 +501,6 @@ print_chart <- function(panel, key, width, height) {
   print(chart_output(panel))
   typ_tuple(typ_str(panel$title), typ_str(path), typ_str(panel$alt))
 }
-
-build_acute_print <- function(acute, latest) {
-  charts <- purrr::imap_chr(acute$plots, function(panel, key) {
-    width <- if (key %in% c("sex_trend", "age_trend", "pph_trend")) 99 else 72
-    print_chart(panel, key, width, if (key == "age_trend") 43 else 37)
-  })
-  cards <- purrr::map2_chr(
-    names(acute$kpis),
-    acute$kpis,
-    function(label, value) {
-      typ_tuple(typ_str(label), typ_str(value))
-    }
-  )
-  typ_block(paste0(
-    "#acute-page(",
-    latest,
-    ", ",
-    typ_tuple(cards),
-    ", ",
-    typ_str(acute$hosp_text),
-    ", ",
-    typ_str(acute$pph_text),
-    ", ",
-    typ_tuple(charts),
-    ")"
-  ))
-}
-
 
 # Move a rendered report into its output directory ----
 move_rendered_report <- function(filename, output_dir) {
