@@ -142,9 +142,9 @@ metric_hover <- function(data, detail = rep("", nrow(data))) {
 
 # Function to build the base data for the acute/hosp section ----
 build_acute <- function(data, hhs, latest) {
-  local_demo <- dplyr::filter(
+  demo_latest <- dplyr::filter(
     data$demographics,
-    hhs_name == hhs,
+    hhs_name %in% c(hhs, profile_state),
     year == latest
   )
   local_hosp <- dplyr::filter(data$hospitalisations, hhs_name == hhs)
@@ -178,18 +178,29 @@ build_acute <- function(data, hhs, latest) {
       dplyr::filter(rows, hhs_name == profile_state)
     )
   }
-  # Helper function to pull out kpis
-  # matches the key (string value) with the list or indicator_category in local_demo
-  pull_demo <- function(key) {
-    local_demo$estimate[match(key, local_demo$indicator_category)]
+  kpi_values <- function(region) {
+    demo <- dplyr::filter(demo_latest, hhs_name == region)
+    hosp <- dplyr::filter(hosp_latest, hhs_name == region)
+    pull_demo <- function(key) {
+      demo$estimate[match(key, demo$indicator_category)]
+    }
+    c(
+      "Estimated resident population" = fmt_n(pull_demo("population")),
+      "First Nations peoples" = fmt_pct(pull_demo("first_nations")),
+      "Aged 65 years and over" = fmt_pct(pull_demo("aged_65_plus")),
+      "Living in SEIFA Q1–Q2" = fmt_pct(pull_demo("seifa_q1_q2")),
+      "Hospital episodes" = fmt_n(hosp$count),
+      "Emergency department presentations" = fmt_n(pull_demo(
+        "ed_presentations"
+      ))
+    )
   }
-  kpis <- c(
-    "Estimated resident population" = fmt_n(pull_demo("population")),
-    "First Nations peoples" = fmt_pct(pull_demo("first_nations")),
-    "Aged 65 years and over" = fmt_pct(pull_demo("aged_65_plus")),
-    "Living in SEIFA Q1–Q2" = fmt_pct(pull_demo("seifa_q1_q2")),
-    "Hospital episodes" = fmt_n(local_hosp_now$count),
-    "Emergency department presentations" = fmt_n(pull_demo("ed_presentations"))
+  local_values <- kpi_values(hhs)
+  kpis <- tibble::tibble(
+    label = names(local_values),
+    value = unname(local_values),
+    date = as.character(latest),
+    qld_value = unname(kpi_values(profile_state))
   )
 
   # List of items to return
@@ -296,11 +307,15 @@ build_acute_pdf <- function(acute, latest) {
     width <- if (key %in% c("sex_trend", "age_trend", "pph_trend")) 99 else 72
     print_chart(panel, key, width, if (key == "age_trend") 43 else 37)
   })
-  cards <- purrr::map2_chr(
-    names(acute$kpis),
+  cards <- purrr::pmap_chr(
     acute$kpis,
-    function(label, value) {
-      typ_tuple(typ_str(label), typ_str(value))
+    function(label, value, date, qld_value) {
+      typ_tuple(
+        typ_str(label),
+        typ_str(value),
+        typ_str(date),
+        typ_str(qld_value)
+      )
     }
   )
   typ_block(paste0(
@@ -323,11 +338,20 @@ build_acute_pdf <- function(acute, latest) {
 kpi_cards <- function(kpis) {
   htmltools::div(
     class = "kpi-grid",
-    lapply(seq_along(kpis), function(i) {
+    lapply(seq_len(nrow(kpis)), function(i) {
       htmltools::div(
         class = "kpi-card",
-        htmltools::div(class = "kpi-value", kpis[[i]]),
-        htmltools::div(class = "kpi-label", names(kpis)[i])
+        htmltools::div(class = "kpi-value", kpis$value[i]),
+        htmltools::div(
+          class = "kpi-label",
+          kpis$label[i],
+          " ",
+          htmltools::span(class = "kpi-date", paste0("(", kpis$date[i], ")"))
+        ),
+        htmltools::div(
+          class = "kpi-benchmark",
+          paste("Queensland:", kpis$qld_value[i])
+        )
       )
     })
   )
@@ -377,6 +401,8 @@ trend_chart <- function(
     scale_x_continuous(breaks = year_breaks) +
     scale_y_continuous(
       labels = scales::label_number(accuracy = digits),
+      limits = c(0, NA),
+      expand = expansion(mult = c(0, .05)),
       transform = y_transform
     ) +
     labs(x = NULL, y = y_title) +

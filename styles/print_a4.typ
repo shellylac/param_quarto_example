@@ -6,6 +6,7 @@
 #let sage = rgb("#E6F2EB")
 #let sand = rgb("#FAF0DE")
 #let line = rgb("#BDCEDA")
+#let grey = rgb("#586B77")
 
 #show link: set text(fill: blue)
 #show link: underline
@@ -63,10 +64,12 @@
   small-copy(body),
 )
 
-#let kpi-card(item) = block(width: 100%, height: 14mm, inset: (x: 2.7mm, y: 1.5mm),
+#let kpi-card(item) = block(width: 100%, inset: (left: 2.7mm, right: 2.7mm, top: 1.5mm, bottom: 2.5mm),
   fill: white, radius: 1mm, stroke: .4pt + line)[
+    #set par(leading: .3em)
     #text(size: 13pt, weight: "bold", fill: teal, item.at(1))\
-    #text(size: 8pt, fill: navy, item.at(0))
+    #text(size: 8pt, fill: navy, item.at(0)) #text(size: 7pt, fill: grey)[#box[(#item.at(2))]]\
+    #text(size: 7pt, fill: grey)[Queensland: #item.at(3)]
   ]
 
 #let chart-card(item, h) = block(width: 100%, inset: (x: 1.4mm, y: 1.25mm),

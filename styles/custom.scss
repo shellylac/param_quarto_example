@@ -21,9 +21,12 @@ $link-color: #006660;
 .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .chart-grid { grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr); }
 .kpi-card, .chart-panel { background: white; border: 1px solid #d7e3eb; border-radius: .4rem; padding: .7rem; min-width: 0; }
+.kpi-card { padding-bottom: .9rem; }
 .chart-panel .html-widget { width: 100% !important; }
 .kpi-value { color: #006660; font-size: clamp(1.15rem, 2vw, 1.75rem); font-weight: 750; }
 .kpi-label, .chart-title { font-weight: 650; font-size: .95rem; }
+.kpi-date, .kpi-benchmark { color: #586b77; font-size: .8rem; }
+.kpi-date { font-weight: 400; white-space: nowrap; }
 .narrative { background: rgba(255, 255, 255, .68); border-left: 4px solid #00746f; padding: .65rem .85rem; }
 .equity-key { margin: .5rem 0 0; font-size: .85rem; }
 .companion { margin-top: 1rem; }
