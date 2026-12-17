@@ -103,16 +103,24 @@
   ]
 }
 
-#let focus-section(item, shade) = block(width: 100%, fill: shade, inset: 4mm, radius: 2mm)[
-  #set par(justify: false)
-  #qh-heading(item.at(0), size: 13pt)
-  #narrative(text(weight: "bold", item.at(1)))
-  #small-copy(item.at(2))
-  #v(2mm)
-  #chart-pair(item.at(4), item.at(5), 59mm)
-  #v(2mm)
-  #small-copy(item.at(3))
-]
+#let focus-section(item, shade) = context {
+  let section = block(width: 100%, fill: shade, inset: 4mm, radius: 2mm)[
+    #set par(justify: false)
+    #qh-heading(item.at(0), size: 13pt)
+    #narrative(text(weight: "bold", item.at(1)))
+    #small-copy(item.at(2))
+    #v(2mm)
+    #chart-pair(item.at(4), item.at(5), 43mm)
+    #v(2mm)
+    #small-copy(item.at(3))
+    #v(2mm)
+    #grid(columns: (1fr, 1fr, 1fr), gutter: 2mm, ..item.at(6).map(kpi-card))
+  ]
+  // Reserve room for the shared page heading, gap and footnote.
+  assert(measure(section, width: 184mm).height <= 122mm,
+    message: "Best Buys section exceeds its half-A4 layout budget: " + item.at(0))
+  section
+}
 
 #let focus-page(items) = {
   qh-heading("Best Buys focus areas")

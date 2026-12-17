@@ -307,17 +307,7 @@ build_acute_pdf <- function(acute, latest) {
     width <- if (key %in% c("sex_trend", "age_trend", "pph_trend")) 99 else 72
     print_chart(panel, key, width, if (key == "age_trend") 43 else 37)
   })
-  cards <- purrr::pmap_chr(
-    acute$kpis,
-    function(label, value, date, qld_value) {
-      typ_tuple(
-        typ_str(label),
-        typ_str(value),
-        typ_str(date),
-        typ_str(qld_value)
-      )
-    }
-  )
+  cards <- kpi_tuples(acute$kpis)
   typ_block(paste0(
     "#acute-page(",
     latest,
@@ -355,6 +345,12 @@ kpi_cards <- function(kpis) {
       )
     })
   )
+}
+
+kpi_tuples <- function(kpis) {
+  purrr::pmap_chr(kpis, function(label, value, date, qld_value) {
+    typ_tuple(typ_str(label), typ_str(value), typ_str(date), typ_str(qld_value))
+  })
 }
 
 # Chart helpers ----

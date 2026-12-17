@@ -30,6 +30,7 @@ $link-color: #006660;
 .narrative { background: rgba(255, 255, 255, .68); border-left: 4px solid #00746f; padding: .65rem .85rem; }
 .equity-key { margin: .5rem 0 0; font-size: .85rem; }
 .companion { margin-top: 1rem; }
+.focus-section > .kpi-grid { margin-top: 1rem; }
 .profile-footer { border-top: 1px solid #9aabb8; padding-top: .75rem; margin-top: 2rem; font-size: .9rem; }
 @media (max-width: 945px) {
   .chart-grid { grid-template-columns: minmax(0, 1fr); }

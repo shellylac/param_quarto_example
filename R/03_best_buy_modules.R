@@ -72,6 +72,115 @@ equity_chart <- function(data, y_title, overall) {
     theme(legend.position = "none")
 }
 
+focus_kpis <- function(domain, rows, hhs, latest) {
+  definition <- focus_definitions[[domain]]
+  current <- dplyr::filter(rows, year == latest)
+  card <- function(
+    label,
+    indicator = definition$primary,
+    equity = "None",
+    quintile = NULL,
+    field = "estimate",
+    format = fmt_pct,
+    cohort = FALSE
+  ) {
+    selected <- dplyr::filter(
+      current,
+      indicator_category == indicator,
+      equity_dimension == equity
+    )
+    if (!is.null(quintile)) {
+      selected <- dplyr::filter(selected, seifa_quintile == quintile)
+    }
+    regions <- c(hhs, profile_state)
+    if (
+      any(
+        vapply(
+          regions,
+          function(region) sum(selected$hhs_name == region),
+          integer(1)
+        ) !=
+          1L
+      )
+    ) {
+      stop(
+        "Expected one local and one Queensland row for KPI: ",
+        label,
+        call. = FALSE
+      )
+    }
+    selected <- selected[match(regions, selected$hhs_name), ]
+    values <- if (field == "not_immunised") {
+      selected$denominator - selected$count
+    } else {
+      selected[[field]]
+    }
+    dates <- if (cohort) selected$cohort_year else selected$year
+    if (
+      anyNA(values) ||
+        any(!is.finite(values)) ||
+        anyNA(dates) ||
+        dates[1] != dates[2]
+    ) {
+      stop("Missing or mismatched values/dates for KPI: ", label, call. = FALSE)
+    }
+    tibble::tibble(
+      label = label,
+      value = format(values[1]),
+      date = paste0(dates[1], if (cohort) " cohort" else ""),
+      qld_value = format(values[2])
+    )
+  }
+  switch(
+    domain,
+    smoking = dplyr::bind_rows(
+      card("Daily smoking (20+)"),
+      card(
+        "Daily smoking (20+), SEIFA Q1",
+        equity = "seifa_quintile",
+        quintile = "Q1"
+      ),
+      card(
+        "Daily smoking (20+), SEIFA Q5",
+        equity = "seifa_quintile",
+        quintile = "Q5"
+      )
+    ),
+    alcohol = dplyr::bind_rows(
+      card("Risky alcohol use (20+)"),
+      card(
+        "Risky alcohol use (20+), SEIFA Q1",
+        equity = "seifa_quintile",
+        quintile = "Q1"
+      ),
+      card(
+        "Risky alcohol use (20+), SEIFA Q5",
+        equity = "seifa_quintile",
+        quintile = "Q5"
+      )
+    ),
+    cancer = dplyr::bind_rows(
+      card("New cancer cases", field = "count", format = fmt_n),
+      card("Cancer incidence ASR per 100,000", format = fmt_n),
+      card(
+        "5-year relative survival",
+        indicator = definition$secondary,
+        cohort = TRUE
+      )
+    ),
+    immunisation = dplyr::bind_rows(
+      card("Fully immunised at age 2"),
+      card("Influenza vaccination (65+)", indicator = definition$secondary),
+      card(
+        "Age 2: not fully immunised",
+        field = "not_immunised",
+        format = fmt_n
+      )
+    ),
+    stop("Unknown Best Buys domain: ", domain, call. = FALSE)
+  )
+}
+
 focus_module <- function(domain, datasets, hhs, latest) {
   definition <- focus_definitions[[domain]]
   rows <- datasets[[paste0("best_buys_", domain)]] |>
@@ -172,6 +281,7 @@ focus_module <- function(domain, datasets, hhs, latest) {
     context = definition$context,
     companion = companion,
     secondary = secondary_panel,
+    kpis = focus_kpis(domain, rows, hhs, latest),
     trend = chart_panel(
       "HHS trend and Queensland benchmark",
       "Annual estimates for the HHS and Queensland.",
@@ -208,13 +318,14 @@ build_focus_html <- function(modules) {
           tag$p(module$companion),
           chart_output(module$secondary, 290)
         )
-      }
+      },
+      kpi_cards(module$kpis)
     )
   }))
 }
 
-build_focus_print <- function(modules) {
-  sections <- purrr::imap_chr(modules, function(module, i) {
+focus_tuples <- function(modules, prefix = "focus") {
+  purrr::imap_chr(modules, function(module, i) {
     typ_tuple(
       typ_str(module$title),
       typ_str(module$headline),
@@ -222,10 +333,15 @@ build_focus_print <- function(modules) {
       typ_str(
         if (is.null(module$companion)) module$context else module$companion
       ),
-      print_chart(module$trend, paste0("focus-", i, "-trend"), 98, 58),
-      print_chart(module$equity, paste0("focus-", i, "-equity"), 74, 58)
+      print_chart(module$trend, paste0(prefix, "-", i, "-trend"), 98, 43),
+      print_chart(module$equity, paste0(prefix, "-", i, "-equity"), 74, 43),
+      typ_tuple(kpi_tuples(module$kpis))
     )
   })
+}
+
+build_focus_print <- function(modules) {
+  sections <- focus_tuples(modules)
   # The # focus-page refers the output/content of this function to be
   # styled by the focus-page function defined in the `print_a4.typ` file
   typ_block(paste0("#focus-page(", typ_tuple(sections), ")"))
