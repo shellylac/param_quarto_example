@@ -12,18 +12,39 @@ format:
 ```{r}
 #| label: setup-profile
 #| include: false
-source("R/01_generate_data.R", local = TRUE, encoding = "UTF-8")
+library(ggplot2)
+# source("R/01_generate_data.R", local = TRUE, encoding = "UTF-8")
 source("R/02_helpers.R", local = TRUE, encoding = "UTF-8")
 source("R/03_best_buy_modules.R", local = TRUE, encoding = "UTF-8")
+
+# Get the HHS details
 hhs <- params$hhs_name
-selection <- validate_selection(hhs, params$best_buys)
+domains <- unlist(params$best_buys, use.names = FALSE)
+
+# Get report date info
 today <- if (is.null(params$report_date)) Sys.Date() else as.Date(params$report_date)
 stopifnot(length(today) == 1L, !is.na(today))
 report_date <- paste(as.integer(format(today, "%d")), month.name[as.integer(format(today, "%m"))], format(today, "%Y"))
+
+#Read in the data
 datasets <- load_profile_data()
+
+# Get latest date
 latest <- max(datasets$demographics$year)
+
+# Get the general data for the acute/hosp section
 acute <- build_acute(datasets, hhs, latest)
-modules <- purrr::map(selection, focus_module, datasets = datasets, hhs = hhs, latest = latest)
+
+# Generate modules
+modules <- purrr::map(
+  domains, 
+  focus_module, 
+  datasets = datasets, 
+  hhs = hhs, 
+  latest = latest
+  )
+
+# This is generic text that appears on the front matter page - in PDF format.
 overview <- paste0(
   "Start with the ", latest, " resident profile and the ", min(profile_years), "–", latest,
   " hospitalisation trends. Compare local estimates with Queensland, then explore ",
@@ -32,6 +53,7 @@ overview <- paste0(
 )
 ```
 
+<!-- Front Matter -->
 ```{r}
 #| label: cover
 #| output: asis
@@ -70,7 +92,7 @@ if (knitr::is_html_output()) {
 ```{r}
 #| label: acute-care-content
 #| output: asis
-if (knitr::is_html_output()) build_acute_html(acute, latest) else build_acute_print(acute, latest)
+if (knitr::is_html_output()) build_acute_html(acute, latest) else build_acute_pdf(acute, latest)
 ```
 
 {{< pagebreak >}}
