@@ -13,7 +13,6 @@ format:
 #| label: setup-profile
 #| include: false
 library(ggplot2)
-# source("R/01_generate_data.R", local = TRUE, encoding = "UTF-8")
 source("R/02_helpers.R", local = TRUE, encoding = "UTF-8")
 source("R/03_best_buy_modules.R", local = TRUE, encoding = "UTF-8")
 
@@ -32,10 +31,10 @@ datasets <- load_profile_data()
 # Get latest date
 latest <- max(datasets$demographics$year)
 
-# Get the general data for the acute/hosp section
+# Build the general data for the acute/hosp section
 acute <- build_acute(datasets, hhs, latest)
 
-# Generate modules
+# Generate modules (per list of best-buys)
 modules <- purrr::map(
   domains, 
   focus_module, 
@@ -44,7 +43,7 @@ modules <- purrr::map(
   latest = latest
   )
 
-# This is generic text that appears on the front matter page - in PDF format.
+# This is generic text that appears on the front matter page.
 overview <- paste0(
   "Start with the ", latest, " resident profile and the ", min(profile_years), "–", latest,
   " hospitalisation trends. Compare local estimates with Queensland, then explore ",
@@ -59,7 +58,7 @@ overview <- paste0(
 #| output: asis
 if (knitr::is_html_output()) {
   tag <- htmltools::tags
-  htmltools::tagList(
+  htmltools::tagList( 
     tag$header(class = "profile-cover",
       tag$p(class = "eyebrow cover-identity", "Queensland Health · Reporting demonstration"),
       tag$p(class = "eyebrow demo-label", "Synthetic data · Not for decision-making"),
@@ -73,10 +72,12 @@ if (knitr::is_html_output()) {
     tag$p(class = "demo-disclaimer", "This report was generated using AI under general human direction. At the time of generation, the contents have not been comprehensively reviewed by a human analyst.")
   )
 } else {
+  # the `#cover-page` refers to the #let block in `print_a4.typ` file
   typ_block(paste0("#cover-page(", typ_str(hhs), ", ", typ_str(report_date), ", ", typ_str(overview), ")"))
 }
 ```
 
+<!-- Conditional block only when HTML / {#overview} assigns the heading an identifier which can be used for internal links --->
 ::: {.content-visible when-format="html"}
 ## How to read this profile {#overview}
 

@@ -226,5 +226,7 @@ build_focus_print <- function(modules) {
       print_chart(module$equity, paste0("focus-", i, "-equity"), 74, 58)
     )
   })
+  # The # focus-page refers the output/content of this function to be
+  # styled by the focus-page function defined in the `print_a4.typ` file
   typ_block(paste0("#focus-page(", typ_tuple(sections), ")"))
 }
