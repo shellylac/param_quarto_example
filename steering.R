@@ -26,21 +26,20 @@ pdf_output_dir <- here("reports", "PDF")
 html_output_dir <- here("reports", "HTML")
 
 # Initial data construction (for synthetic data)
-# Does not regeneration subsquently
+# Does not need regeneration subsquently
 # source(here("R", "01_generate_data.R"))
-
-# Source the helper functions and settings
-source(here("R", "02_helpers.R"))
 
 # Set the config that defines the HHSs and their chosen best-buys
 hhs_config <- tibble::tribble(
   ~hhs_name     , ~best_buys             ,
   "Metro North" , c("cancer", "smoking") #,
-  #"Metro South"    , c("alcohol", "immunisation") ,
+  #"Metro South" , c("alcohol", "immunisation") ,
   #"Gold Coast"     , c("smoking", "alcohol")      ,
   #"Sunshine Coast" , c("immunisation", "cancer")
 )
 
+# Source functions ----
+source("R/02_helpers.R", local = TRUE, encoding = "UTF-8")
 
 # Function to render all the reports from the config ----
 render_reports <- function(
